@@ -91,7 +91,9 @@ function parseServiceAccountFromEnv(): ServiceAccount {
       return normalizeParsedServiceAccount(raw);
     }
 
-    const decoded = Buffer.from(raw, 'base64').toString('utf8').trim();
+    const decoded = Buffer.from(raw.replace(/\s+/g, ''), 'base64')
+      .toString('utf8')
+      .trim();
     if (!decoded.startsWith('{')) {
       throw new AdminAuthError(
         'FIREBASE_SERVICE_ACCOUNT_KEY is not valid Service Account JSON or base64 JSON. Use FIREBASE_SERVICE_ACCOUNT_PATH=./your-key.json or paste the full Service Account JSON.',

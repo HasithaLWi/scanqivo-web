@@ -29,6 +29,26 @@ import {
 
 type FilterTab = 'all' | 'pending' | 'approved' | 'rejected' | 'suspended';
 
+async function readApiJson<T extends { error?: string }>(
+  res: Response,
+  fallbackError: string
+): Promise<T> {
+  const raw = await res.text();
+  if (!raw.trim()) {
+    throw new Error(`${fallbackError} (HTTP ${res.status})`);
+  }
+  let parsed: T;
+  try {
+    parsed = JSON.parse(raw) as T;
+  } catch {
+    throw new Error(`${fallbackError} (HTTP ${res.status})`);
+  }
+  if (!res.ok) {
+    throw new Error(parsed.error || `${fallbackError} (HTTP ${res.status})`);
+  }
+  return parsed;
+}
+
 function accessBadgeClass(status: StockAccessStatus): string {
   switch (status) {
     case 'approved':
@@ -68,10 +88,10 @@ export default function AdminDashboardPage() {
     const res = await fetch('/api/admin/users', {
       headers: { Authorization: `Bearer ${token}` },
     });
-    const json = (await res.json()) as { users?: ManagedUser[]; error?: string };
-    if (!res.ok) {
-      throw new Error(json.error || 'Failed to load users.');
-    }
+    const json = await readApiJson<{ users?: ManagedUser[]; error?: string }>(
+      res,
+      'Failed to load users.'
+    );
     return json.users ?? [];
   }, [getIdToken]);
 
@@ -113,9 +133,12 @@ export default function AdminDashboardPage() {
       },
       body: JSON.stringify(payload),
     });
-    const json = (await res.json()) as { user?: ManagedUser; error?: string };
-    if (!res.ok || !json.user) {
-      throw new Error(json.error || 'Unable to create user.');
+    const json = await readApiJson<{ user?: ManagedUser; error?: string }>(
+      res,
+      'Unable to create user.'
+    );
+    if (!json.user) {
+      throw new Error('Unable to create user.');
     }
     setUsers((prev) => [json.user!, ...prev]);
     setBanner({ type: 'success', text: `Created user ${json.user.email}.` });
@@ -137,9 +160,12 @@ export default function AdminDashboardPage() {
         },
         body: JSON.stringify(payload),
       });
-      const json = (await res.json()) as { user?: ManagedUser; error?: string };
-      if (!res.ok || !json.user) {
-        throw new Error(json.error || 'Unable to update user.');
+      const json = await readApiJson<{ user?: ManagedUser; error?: string }>(
+        res,
+        'Unable to update user.'
+      );
+      if (!json.user) {
+        throw new Error('Unable to update user.');
       }
       setUsers((prev) => prev.map((u) => (u.uid === uid ? json.user! : u)));
       setBanner({
@@ -174,15 +200,12 @@ export default function AdminDashboardPage() {
       method: 'DELETE',
       headers: { Authorization: `Bearer ${token}` },
     });
-    const json = (await res.json()) as {
+    const json = await readApiJson<{
       ok?: boolean;
       error?: string;
       storageRemovedCount?: number;
       storageSkipped?: boolean;
-    };
-    if (!res.ok) {
-      throw new Error(json.error || 'Unable to eliminate user.');
-    }
+    }>(res, 'Unable to eliminate user.');
     setUsers((prev) => prev.filter((u) => u.uid !== uid));
     setBanner({
       type: 'success',
