@@ -17,6 +17,7 @@ export const metadata: Metadata = {
   title: 'Scanqivo — Android App Download & Portal',
   description:
     'Download Scanqivo for Android: smart stock management, QR & Barcode Studio, and wireless External POS Scanner.',
+  keywords: ['Scanqivo', 'Android App', 'QR & Barcode Studio', 'External POS Scanner'],
 };
 
 export default function RootLayout({ children }: LayoutProps<'/'>) {
