@@ -63,10 +63,14 @@ function normalizeParsedServiceAccount(jsonText: string): ServiceAccount {
   };
 }
 
-function loadServiceAccountFromFile(filePath: string): ServiceAccount {
-  const resolved = path.isAbsolute(filePath)
+function resolveServiceAccountFilePath(filePath: string): string {
+  return path.isAbsolute(filePath)
     ? filePath
     : path.resolve(/*turbopackIgnore: true*/ process.cwd(), filePath);
+}
+
+function loadServiceAccountFromFile(filePath: string): ServiceAccount {
+  const resolved = resolveServiceAccountFilePath(filePath);
   if (!fs.existsSync(/*turbopackIgnore: true*/ resolved)) {
     throw new AdminAuthError(`Service account file not found at: ${resolved}`, 500);
   }
@@ -77,11 +81,23 @@ function loadServiceAccountFromFile(filePath: string): ServiceAccount {
 
 function parseServiceAccountFromEnv(): ServiceAccount {
   const keyPath = stripOuterQuotes(process.env.FIREBASE_SERVICE_ACCOUNT_PATH || '');
+  const raw = stripOuterQuotes(process.env.FIREBASE_SERVICE_ACCOUNT_KEY || '');
+  const projectId =
+    process.env.FIREBASE_PROJECT_ID || process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID;
+  const clientEmail = process.env.FIREBASE_CLIENT_EMAIL;
+  const privateKey = process.env.FIREBASE_PRIVATE_KEY?.replace(/\\n/g, '\n');
+
   if (keyPath) {
-    return loadServiceAccountFromFile(keyPath);
+    const resolved = resolveServiceAccountFilePath(keyPath);
+    if (fs.existsSync(/*turbopackIgnore: true*/ resolved)) {
+      return loadServiceAccountFromFile(resolved);
+    }
+    const hasInlineFallback = Boolean(raw || (projectId && clientEmail && privateKey));
+    if (!hasInlineFallback) {
+      throw new AdminAuthError(`Service account file not found at: ${resolved}`, 500);
+    }
   }
 
-  const raw = stripOuterQuotes(process.env.FIREBASE_SERVICE_ACCOUNT_KEY || '');
   if (raw) {
     if (raw.toLowerCase().endsWith('.json')) {
       return loadServiceAccountFromFile(raw);
@@ -102,11 +118,6 @@ function parseServiceAccountFromEnv(): ServiceAccount {
     }
     return normalizeParsedServiceAccount(decoded);
   }
-
-  const projectId =
-    process.env.FIREBASE_PROJECT_ID || process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID;
-  const clientEmail = process.env.FIREBASE_CLIENT_EMAIL;
-  const privateKey = process.env.FIREBASE_PRIVATE_KEY?.replace(/\\n/g, '\n');
 
   if (!projectId || !clientEmail || !privateKey) {
     throw new AdminAuthError(
